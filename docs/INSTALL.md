@@ -2,7 +2,7 @@
 
 ## 前置条件
 
-- DeepSeek Harness Desktop（本插件基于 DSH 0.2.1-rc.5 的插件机制开发）。
+- DeepSeek Harness Desktop：支持 DSH 0.2.x（从 0.2.1-rc.5 起）及 0.3.x（从 0.3.0-rc.3 起）。
 - Node ≥ 24（DSH 运行时自带；本插件持久化依赖 `node:sqlite`）。
 
 ## 方式一：安装脚本（推荐）
@@ -85,7 +85,7 @@ cd ~/.dsh/profiles/desktop && pnpm install
 bash scripts/diagnose.sh
 ```
 
-- 出现 `skipping profile bundle ...`：多半是 `engines.dsh` 与当前 DSH 版本不兼容，DSH 会整包跳过（服务、工具、路由一起消失）。本仓库已写成 `>=0.2.1-rc.5 <0.3.0`。
+- 出现 `skipping profile bundle ...`：多半是 `engines.dsh` 与当前 DSH 版本不兼容，DSH 会整包跳过（服务、工具、路由一起消失）。本仓库已写成 `>=0.2.1-rc.5 <0.3.0 || >=0.3.0-rc.3 <0.4.0`。
 - 没有 `quest-journal` / `quest-journal-web` / `quest-journal-ui` 三行：bundle 没进 `dsh.profile.bundles`，或包没装上（`bash scripts/install.sh --install`）。
 - 行都在但面板 404：看 `<DSH_HOME>/storages/quest-journal-web.error.log`（只在路由条目激活失败时生成）。
 
@@ -109,3 +109,7 @@ bash scripts/diagnose.sh
 3. `pnpm install` 并重启 DSH。
 
 插件可独立加载与卸载，不破坏原有 DSH 会话及内置工具（AC10）。数据库文件不会被卸载操作删除。
+
+### 升级到 DSH 0.3 后面板显示 unauthorized
+
+更新插件代码并完全退出、重开 DSH，再刷新面板。新版使用 WebServer 的 `required` 鉴权及已授权 Peer，兼容不再提供 `connection.requestRejection()` 的 DSH 0.3；旧版 DSH 0.2 继续使用原鉴权分支。此修复不需要重装插件或清空数据库，任务数据仍保存在原文件中。

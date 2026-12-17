@@ -12,7 +12,7 @@ cd dsh-quest-journal
 bash scripts/install.sh --install
 ```
 
-然后完全退出并重开 DSH。需要兼容的 DSH（已验证 0.2.1-rc.5）；无需构建，也无需先安装开发依赖。后续在克隆目录运行 `git pull --ff-only` 并重启 DSH 即可升级。
+然后完全退出并重开 DSH。支持 DSH 0.2.x（从 0.2.1-rc.5 起）及 0.3.x（从 0.3.0-rc.3 起）；无需构建，也无需先安装开发依赖。后续在克隆目录运行 `git pull --ff-only` 并重启 DSH 即可升级。
 
 详见 [跨电脑安装与 GitHub 维护](docs/GITHUB.md)、[安装说明](docs/INSTALL.md) 和 [版本记录](CHANGELOG.md)。GitHub 只管理代码，不同步个人任务数据库。
 
@@ -151,7 +151,7 @@ bash scripts/install.sh
 - **持久化**：`node:sqlite`（DSH 运行时内置 Node ≥ 24），默认数据库文件为 `<DSH_HOME>/storages/quest-journal.db`。
 - **交互界面**：内置 Web 面板（`sidebar.panellist` 侧栏入口 + `main` 双栏页），数据走 `/quest-journal/*` HTTP 路由。
 - **零外部依赖**：DSH 的 loader 用 Node 原生解析加载插件，第三方包目录里解析不到 `@deepseek-ai/*`（profile 里也没有），所以 Host 代码只用 Node 内建模块 + 包内相对导入；工具定义按 JSON Schema 直接注册，不再经过 `defineTool`。
-- **版本门禁**：DSH 会按 `engines.dsh` 与运行版本做兼容性检查，不匹配时**静默跳过整个 bundle**（只在宿主 stderr 里打一行 `skipping profile bundle`）。这里写的是 `>=0.2.1-rc.5 <0.3.0`；改窄到具体版本会让服务、工具、面板路由一起消失。`bash scripts/diagnose.sh` 可以在隔离副本里 dump profile，直接看到有没有被跳过。
+- **版本门禁**：DSH 会按 `engines.dsh` 与运行版本做兼容性检查，不匹配时**静默跳过整个 bundle**（只在宿主 stderr 里打一行 `skipping profile bundle`）。这里写的是 `>=0.2.1-rc.5 <0.3.0 || >=0.3.0-rc.3 <0.4.0`，显式包含 0.3.0-rc.3 预发布版；改窄到具体版本会让服务、工具、面板路由一起消失。`bash scripts/diagnose.sh` 可以在隔离副本里 dump profile，直接看到有没有被跳过。
 
 ### 面板为什么不用 `remote.*` 服务
 
@@ -159,7 +159,7 @@ DSH 0.2.1-rc.5 的 Web 客户端把所有 `remote.*` RPC 命名空间**在构建
 
 现在的做法与 DSH 官方 UI 插件机制一致：
 
-- **Host 半片**（`lib/index.js` + `lib/web.js`）用 `ctx.webServer.register({ kind: "prefix", path: "/quest-journal" })` 暴露 JSON 接口，每个请求都过 `connection.requestRejection()`（Web 服务不替插件路由鉴权，拿不到鉴权服务即 403），POST 再校验 `sec-fetch-site`。
+- **Host 半片**（`lib/web-entry.js` + `lib/web.js`）用 `ctx.webServer.register({ kind: "prefix", path: "/quest-journal", auth: "required", handler })` 暴露 JSON 接口。DSH 0.3 由 WebServer 鉴权并传入已授权 Peer；0.2 回退到 `connection.requestRejection()`。两种鉴权依据均不可用时返回 403，POST 继续校验 `sec-fetch-site`。
 - **浏览器半片**（`lib/client.js`）由 `dsh.client` 清单加载，通过 `ctx.slots` 注册侧栏图标与 `main` 面板，用 `fetch("/quest-journal/...")` 读写；不再依赖 `remote`/`reflect` 服务。
 - 面板与 `quest_*` 工具共用同一个 journal 单例与同一 SQLite 数据库，面板写入在 Trace 里记为 `manual`。
 - `preview/index.html` 保留为离线/演示用界面，不再是唯一入口。

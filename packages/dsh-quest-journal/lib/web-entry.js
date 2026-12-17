@@ -32,16 +32,20 @@ export function apply(ctx, config) {
     const handler = createRoutes({
       getCommands: () => commands,
       getService: () => service,
-      reject: (req) => {
+      reject: (req, peer) => {
+        // DSH 0.3 authenticates required routes before invoking the handler.
+        if (peer !== undefined) return;
         const connection = ctx.get("connection");
-        // The web server does not authenticate plugin routes, so a missing
-        // connection service must fail closed rather than expose local data.
-        if (typeof connection?.requestRejection !== "function") return 403;
-        return connection.requestRejection({ headers: req.headers });
+        // Keep the old check only for 0.2 hosts, whose router lacks that gate.
+        if (typeof connection?.requestRejection === "function") {
+          return connection.requestRejection({ headers: req.headers });
+        }
+        // Neither a router-admitted Peer nor legacy authentication is available.
+        return 403;
       },
     });
     ctx.effect(
-      () => ctx.webServer.register({ kind: "prefix", path: ROUTE_PREFIX, handler }),
+      () => ctx.webServer.register({ kind: "prefix", path: ROUTE_PREFIX, auth: "required", handler }),
       "quest-journal-web: /quest-journal routes",
     );
   } catch (error) {

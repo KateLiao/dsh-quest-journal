@@ -46,16 +46,17 @@ function errorStatus(error) {
 
 /**
  * Build the prefix handler mounted at {@link ROUTE_PREFIX}.
- * @param {{getService: () => object | undefined, reject: (req: object) => number | undefined}} options
+ * @param {{getService: () => object | undefined, reject: (req: object, peer?: object) => number | null | undefined}} options
  *   `getService` resolves `ctx.questJournal` per request (lazily, so this
  *   plugin never waits on the journal service during activation); `reject`
- *   returns an HTTP status when the request is unauthenticated or cross-origin.
- * @returns {(req: object, res: object) => Promise<void>}
+ *   returns an HTTP status when the request is unauthenticated or cross-origin,
+ *   using the router-admitted Peer on DSH 0.3 or legacy authentication on 0.2.
+ * @returns {(req: object, res: object, peer?: object) => Promise<void>}
  */
 export function createRoutes({ getService, reject, getCommands }) {
-  return async function questJournalRoutes(req, res) {
+  return async function questJournalRoutes(req, res, peer) {
     try {
-      const rejected = reject(req);
+      const rejected = reject(req, peer);
       if (rejected) {
         sendJson(res, rejected, { error: "unauthorized" });
         return;
@@ -102,8 +103,8 @@ export function createRoutes({ getService, reject, getCommands }) {
       }
 
       if (method === "POST") {
-        // Same-origin fence for state-changing calls; `requestRejection` already
-        // checks the Host/Origin fence, this rejects cross-site form posts early.
+        // Same-origin fence for state-changing calls, in addition to the host's
+        // authentication and Host/Origin checks.
         const site = req.headers?.["sec-fetch-site"];
         if (site && site !== "same-origin" && site !== "none") {
           sendJson(res, 403, { error: "cross-site request rejected" });
